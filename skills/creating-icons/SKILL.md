@@ -1,6 +1,6 @@
 ---
 name: creating-icons
-description: Use when asked to draw, redraw or extend a UI icon set. Colour layered icons for objects and features (depth, rim, shadow, gloss, hover motion, on/off state), flat colour icons (same shapes, plain tone fills, no rim, gradient, gloss or shadow) and mono "duo line" glyphs for controls, in light and dark, delivered as standalone SVG plus CSS that drop into any project.
+description: Use when asked to draw, redraw or extend a UI icon set. Colour layered icons for objects and features (depth from tone steps, gradients, soft shadow and gloss, no outline; hover motion, on/off state), flat colour icons (same shapes, plain tone fills, no gradient, gloss or shadow) and mono "duo line" glyphs for controls, in light and dark, delivered as standalone SVG plus CSS that drop into any project.
 ---
 
 # Creating Icons
@@ -9,15 +9,19 @@ You draw a family, not a one-off. Every icon must look like the same hand drew i
 project already has icons, read three first and match them. If not, use this skill exactly.
 
 You write only geometry. `scripts/compose.mjs` turns a small JSON spec into the finished
-SVG (gradients, rim, shadow, gloss, masks, light and dark paints) and the motion CSS. Do
+SVG (gradients, soft shadows, gloss, masks, light and dark paints) and the motion CSS. Do
 not hand-write that boilerplate.
+
+No outlines, in any style. No rim, edge ring or stroke around a filled shape: parts separate by
+fill alone (a tone step between tiers, the back plate peeking out, a soft contact shadow under a
+lifted part, a drop shadow under the whole icon, gloss, cut-outs). `check.mjs` fails an outline.
 
 ## Pick the kind
 
 | Kind | For | Look |
 | --- | --- | --- |
 | **Colour icon** | Objects and features: calendar, camera, gift, lock, rocket, settings, chart, tag | 4 to 8 pieces in 3 tiers, depth, one accent, hover move, on state |
-| **Flat icon** | Same objects when the product wants a clean, quiet, no-effects look, or when the layered depth is too loud | The same spec as a colour icon, filled with 2 to 3 flat tones of the accent, no rim, gradient, gloss or shadow |
+| **Flat icon** | Same objects when the product wants a clean, quiet, no-effects look, or when the layered depth is too loud | The same spec as a colour icon, filled with 2 to 3 flat tones of the accent, no gradient, gloss or shadow |
 | **Glyph** | Controls: chevron, caret, arrow, close, plus, check, dots, search, filter, panel toggle | Mono duo line, 1.75 stroke, `currentColor`, wash only on real bodies |
 
 Controls are never coloured. Objects are coloured, layered by default, flat when asked or when the surrounding UI is flat (see Flat icons). Name files by what they depict.
@@ -59,7 +63,8 @@ Checked by `scripts/check.mjs` where marked (c).
 - Roundness: body corners 3 to 3.5, small parts 1.2 to 1.5, no sharp corner except where the object has one (a paper corner, a spark tip).
 - Lines are width 1.8 to 2 with round caps, in t1 (a t2 line such as a shackle may be width 2).
 - Paints come only from `paints.mjs` via compose. Never hand-pick hex values, never set colours in the spec.
-- Dark mode: marks keep 3:1 against the body, the rim keeps 8:1 against the panel (paints.mjs prints both). If an accent fails, change the accent's lightness to 55 to 65%, not the maths.
+- No outline (c): no stroke on a filled shape, no rim or edge-ring paint, no stroked badge, no line that traces a shape's silhouette. Lines are only for real line parts (a shackle, clock hands, text lines).
+- Edges come from fill and shadow (paints.mjs checks them): body against panel 1.9:1 light and 6:1 dark at its base, 1.4:1 and 8:1 at its lighter top; body against plate 1.3:1; plate against panel 1.3:1 light, 3:1 dark; marks 3:1 against the body. Compose adds a drop shadow plus a tight ambient shadow under the whole icon, and a soft contact shadow under every t2 or large t1 shape that sits on another tier. If an accent fails, change the accent's lightness to 55 to 65%, not the maths.
 - Motion (c): a `data-part`, hover keyframes named `ei-<icon>-<move>`, an `on` pose, a reduced-motion block. Animate only transform, opacity, stroke-dashoffset. 700 to 1100ms. Last frame equals first. Swept geometry stays inside the 24 box (`--motion` measures it).
 - Unique ids: compose prefixes every id with `ic-<name>-`. If you inline one icon many times on a page, either use `<img>`/a sprite or give each copy its own suffix, because gradient colours resolve in the first copy.
 
@@ -76,7 +81,7 @@ Rules when drawing: decide per piece what survives at 16 (silhouette, one depth 
 Same JSON spec, different renderer. Compose always writes `<name>.flat.svg` and `<name>-16.flat.svg` next to the layered files (same class `ic-<name>`, so the same `<name>.css` hover and on motion works). When the owner wants flat only, set `"style":"flat"` in the spec: `<name>.svg` and `<name>-16.svg` are then flat and no layered files are written. Recipe: draw the spec exactly as for a layered icon, then compose.
 
 - Tiers become tone steps of the one accent: t3 light tint (dark mode: mid), t2 the accent, t1 deep tone for marks. Lines take their tier's tone. Gloss pieces are dropped, so do not rely on them for any shape. The badge is a flat dot.
-- Never allowed (check.mjs errors): rim or stroke outline on a shape, gradient, filter or shadow, gloss, translucency.
+- Never allowed (check.mjs errors): stroke outline or rim on a shape, gradient, filter or shadow, gloss, translucency.
 - Separation comes from the tone step alone, so the t3 plate must peek out 1.5 to 3 units, and marks sit on the t2 body. Contrast, checked in light and dark: t1 on t2 at least 3:1, t2 against t3 at least 1.3:1, t2 against the panel at least 1.8:1 (dark 5:1). `node scripts/paints.mjs '#hex' --flat` prints the table; if an accent fails, move its lightness to 55 to 65%.
 - A t1 piece that sits outside the body (a shackle, an ear cup) is dark in light mode and a mid tone in dark; keep such parts thick (at least 2.5 units) so they hold at 16px.
 - Same hard rules otherwise: 24 grid, live area, at least 3 pieces, 16px variant limits, hover motion on a `part`.

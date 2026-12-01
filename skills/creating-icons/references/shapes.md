@@ -5,7 +5,7 @@ Find the nearest archetype, open its example spec, change it. Coordinates are on
 ## Round object (`examples/specs/clock.json`)
 
 Stack: t3 outer disc (bezel) r 8.5 to 9, t2 face r 6 to 6.5 on the same centre, t1 hands and centre dot, gloss crescent on the upper-left of the face, t3 ears or handles drawn BEFORE the disc so they peek out. Centre y at 12.5 to 13 when ears sit on top, so the whole thing stays inside 2.5 to 21.5.
-Bezel to face gap is 2.2 to 2.5 units: wide enough to read at 16px, narrow enough to look like a rim.
+Bezel to face gap is 2.2 to 2.5 units: wide enough to read at 16px, narrow enough to read as one bezel.
 Rotating parts use `"box":"view"` with an absolute pivot (`"origin":"12px 13px"`).
 
 ## Tall object (`examples/specs/bulb.json`)

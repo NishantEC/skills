@@ -1,7 +1,6 @@
 {
  "name": "calendar",
  "accent": "#3E9FC4",
- "edge": "outside",
  "badge": {
   "cx": 19.2,
   "cy": 19.2,

@@ -5,7 +5,8 @@ import { paintsFor, flatPaintsFor } from "./paints.mjs";
 import { mirrorPath, bbox } from "./lib/path.mjs";
 
 const usage = `usage: node compose.mjs <spec.json> [outDir]
-Writes <name>.svg, <name>-16.svg and <name>.flat.svg, <name>-16.flat.svg ("style":"flat" makes name.svg itself flat), and <name>.css when the spec has "motion" next to the spec or into outDir.`;
+Writes <name>.svg, <name>-16.svg and <name>.flat.svg, <name>-16.flat.svg ("style":"flat" makes name.svg itself flat), and <name>.css when the spec has "motion" next to the spec or into outDir.
+No style draws an outline: shapes are fills only, separated by tone steps and soft shadow.`;
 
 const [specPath, outDir = dirname(specPath)] = process.argv.slice(2);
 if (!specPath) {
@@ -13,6 +14,7 @@ if (!specPath) {
   process.exit(1);
 }
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
+if (spec.edge && spec.edge !== "none") console.error(`warn ${basename(specPath)}: "edge" is gone (no outlines); remove it from the spec`);
 const name = spec.name || basename(specPath, ".json");
 mkdirSync(outDir, { recursive: true });
 
@@ -130,21 +132,25 @@ function composeFlat(small = false) {
 `;
 }
 
+const narrowOf = (d) => {
+  const b = bbox(d);
+  return Math.min(b.x1 - b.x0, b.y1 - b.y0);
+};
+const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
 function composeIcon(small = false) {
   const c = `ic-${name}`;
   const idp = small ? `ic-${name}-sm` : c;
-  const edge = spec.edge || "outside";
   const { light, dark } = paintsFor(spec.accent);
   const vars = (p) => Object.entries(p).map(([k, v]) => `--${k}:${v}`).join(";");
-  const ring = { light: "#fff", dark: "#18181b" };
   const pieces = expand(small ? resolveSmall(spec.pieces) : spec.pieces);
   if (small) for (const w of smallWarnings(pieces)) console.error(`warn ${name}-16: ${w}`);
-  const clips = [];
   let defs = "";
   for (const t of [1, 2, 3]) {
     defs += `<linearGradient id="${idp}-g${t}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g${t}a"/><stop offset="1" class="g${t}b"/></linearGradient>`;
   }
-  defs += `<filter id="${idp}-sh" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="1.1"/><feOffset dy="1.3" result="o"/><feFlood class="sh"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  defs += `<filter id="${idp}-sh" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation=".45"/><feOffset dy=".45" result="a"/><feFlood class="sa"/><feComposite in2="a" operator="in" result="ao"/><feGaussianBlur in="SourceAlpha" stdDeviation="1.1"/><feOffset dy="1.3" result="k"/><feFlood class="sh"/><feComposite in2="k" operator="in"/><feMerge><feMergeNode/><feMergeNode in="ao"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  defs += `<filter id="${idp}-cs" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation=".5"/><feOffset dy=".6" result="o"/><feFlood class="cs"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const cuts = (spec.cuts || []).filter((k) => !(small && k.sm === false));
   const globalCuts = cuts.filter((k) => !k.part);
   const maskFor = (list, id) =>
@@ -156,16 +162,14 @@ function composeIcon(small = false) {
   for (const k of cuts.filter((k) => k.part)) (partCuts[k.part] ||= []).push(k);
   for (const [part, list] of Object.entries(partCuts)) defs += maskFor(list, `${idp}-m-${part}`);
 
-  let clipN = 0;
+  const below = [];
   const draw = (p) => {
     if (p.tier === "gloss") return `<path class="hl" d="${p.d}"/>`;
     if (p.kind === "line") return `<path class="l${p.tier}" d="${p.d}" stroke-width="${p.width || 1.8}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const fill = `<path d="${p.d}" fill="url(#${idp}-g${p.tier})"/>`;
-    if (edge === "none" || (edge === "inside" && p.tier === 1)) return fill;
-    if (edge === "outside") return `<path class="rim" d="${p.d}" stroke-width="1.5" stroke-linejoin="round"/>${fill}`;
-    const id = `${idp}-c${clipN++}`;
-    clips.push(id);
-    return `<clipPath id="${id}"><path d="${p.d}"/></clipPath>${fill}<path class="rim" d="${p.d}" stroke-width="2.2" stroke-linejoin="round" clip-path="url(#${id})"/>`;
+    const box = bbox(p.d);
+    const lifted = p.tier !== 3 && narrowOf(p.d) >= 3.5 && below.some((b) => b.tier > p.tier && overlaps(b.box, box));
+    below.push({ tier: p.tier, box });
+    return `<path d="${p.d}" fill="url(#${idp}-g${p.tier})"${lifted ? ` filter="url(#${idp}-cs)"` : ""}/>`;
   };
 
   const groups = [];
@@ -183,24 +187,23 @@ function composeIcon(small = false) {
     })
     .join("\n    ");
   const badge = spec.badge
-    ? `\n    <circle data-part="badge" class="bd" cx="${spec.badge.cx}" cy="${spec.badge.cy}" r="${spec.badge.r}" fill="url(#${idp}-g1)" stroke-width="1.2"/>`
+    ? `\n    <circle data-part="badge" cx="${spec.badge.cx}" cy="${spec.badge.cy}" r="${spec.badge.r}" fill="url(#${idp}-g1)" filter="url(#${idp}-cs)"/>`
     : "";
 
   const css = `
-    .${c}{${vars(light)};--ring:${ring.light}}
-    @media (prefers-color-scheme:dark){:root:not(.light):not([data-theme=light]) .${c}{${vars(dark)};--ring:${ring.dark}}}
-    :root.dark .${c},:root[data-theme=dark] .${c}{${vars(dark)};--ring:${ring.dark}}
+    .${c}{${vars(light)}}
+    @media (prefers-color-scheme:dark){:root:not(.light):not([data-theme=light]) .${c}{${vars(dark)}}}
+    :root.dark .${c},:root[data-theme=dark] .${c}{${vars(dark)}}
     .${c} .g1a{stop-color:var(--g1a)}.${c} .g1b{stop-color:var(--g1b)}
     .${c} .g2a{stop-color:var(--g2a)}.${c} .g2b{stop-color:var(--g2b)}
     .${c} .g3a{stop-color:var(--g3a)}.${c} .g3b{stop-color:var(--g3b)}
     .${c} .l1{stroke:var(--ln1)}.${c} .l2{stroke:var(--ln2)}.${c} .l3{stroke:var(--ln3)}
-    .${c} .rim{stroke:var(--edge)}.${c} .bd{stroke:var(--ring)}
-    .${c} .sh{flood-color:var(--sh)}
+    .${c} .sh{flood-color:var(--sh)}.${c} .sa{flood-color:var(--sa)}.${c} .cs{flood-color:var(--cs)}
     .${c} .hl{fill:#fff;fill-opacity:.42}${spec.badge ? `
     .${c} [data-part=badge]{transform-box:fill-box;transform-origin:center;transform:scale(0)}
     .${c}[data-state=on] [data-part=badge]{transform:scale(1)}` : ""}`;
   const cutAttr = globalCuts.length ? ` mask="url(#${idp}-m)"` : "";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${small ? 16 : 24}" height="${small ? 16 : 24}" class="ic ${c}${small ? " ic-sm" : ""}" fill="none" overflow="visible">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${small ? 16 : 24}" height="${small ? 16 : 24}" class="ic ${c}${small ? " ic-sm" : ""}" fill="none" overflow="visible">
   <style>${css}
   </style>
   <defs>${defs}</defs>
@@ -211,7 +214,6 @@ function composeIcon(small = false) {
   </g>
 </svg>
 `;
-  return svg;
 }
 
 function composeCss() {

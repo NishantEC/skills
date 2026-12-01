@@ -51,30 +51,33 @@ export const contrast = (a, b) => {
 
 export const PANEL = { light: "#ffffff", dark: "#18181b" };
 
-const LIGHT_MIX = {
-  g3a: ["l", 0.8], g3b: ["l", 0.6],
-  g2a: ["l", 0.5], g2b: ["l", 0.24],
-  g1a: ["l", 0.02], g1b: ["d", 0.8],
-  ln1: ["d", 0.52], ln2: ["d", 0.74], ln3: ["l", 0.45],
-  edge: ["d", 0.74],
+const LIGHT_SHIFT = {
+  g3a: [0.18, 0.7], g3b: [0.12, 0.85],
+  g2a: [0.09, 0.95], g2b: [0.02, 1.0],
+  g1a: [-0.08, 1.0], g1b: [-0.18, 0.95],
+  ln1: [-0.4, 0.8], ln2: [-0.2, 0.95], ln3: [0.14, 0.6],
 };
 
 const DARK_LEVEL = {
-  g3a: [0.74, 0.8], g3b: [0.64, 0.8],
-  g2a: [0.87, 1.0], g2b: [0.76, 1.15],
-  g1a: [0.68, 1.1], g1b: [0.54, 1.1],
+  g3a: [0.75, 0.8], g3b: [0.65, 0.8],
+  g2a: [0.88, 1.0], g2b: [0.77, 1.15],
+  g1a: [0.65, 1.1], g1b: [0.54, 1.1],
   ln1: [0.3, 0.95], ln2: [0.82, 0.9], ln3: [0.76, 0.6],
-  edge: [0.93, 0.45],
 };
 
 export function paintsFor(hex) {
   const acc = toOklch(hex);
   const light = {};
-  for (const [k, [mode, v]] of Object.entries(LIGHT_MIX)) light[k] = mode === "l" ? lighten(hex, v) : darken(hex, v);
+  for (const [k, [dL, c]] of Object.entries(LIGHT_SHIFT)) light[k] = fit(Math.min(0.95, Math.max(0.15, acc.L + dL)), acc.C * c, acc.H);
   const dark = {};
   for (const [k, [L, c]] of Object.entries(DARK_LEVEL)) dark[k] = fit(L, acc.C * c, acc.H);
+  const deep = rgb(darken(hex, 0.45)).join(" ");
   light.sh = `rgb(${rgb(hex).join(" ")} / .32)`;
+  light.sa = `rgb(${deep} / .26)`;
+  light.cs = `rgb(${deep} / .34)`;
   dark.sh = "rgb(0 0 0 / .55)";
+  dark.sa = "rgb(0 0 0 / .6)";
+  dark.cs = "rgb(0 0 0 / .42)";
   return { light, dark };
 }
 
@@ -119,13 +122,15 @@ export function report(hex) {
     rows.push({ label: `${mode} ${label}`, ratio: r, min, ok: r >= min });
   };
   for (const [mode, p] of [["light", light], ["dark", dark]]) {
+    const dk = mode === "dark";
     check("marks (ln1) on body (g2 mid)", p.ln1, p.g2b, 3, mode);
     check("marks (ln1) on plate (g3 mid)", p.ln1, p.g3b, 3, mode);
-    check("body (g2) against plate (g3)", p.g2b, p.g3b, 1.15, mode);
+    check("body (g2b) against plate (g3b)", p.g2b, p.g3b, 1.3, mode);
+    check("body top (g2a) against plate top (g3a)", p.g2a, p.g3a, 1.2, mode);
     check("t1 body (g1 mid) against panel", p.g1b, PANEL[mode], 3, mode);
-    check("t2 body (g2 mid) against panel", p.g2b, PANEL[mode], mode === "dark" ? 6 : 1.6, mode);
-    check("t3 plate (g3 mid) against panel", p.g3b, PANEL[mode], mode === "dark" ? 3 : 1.25, mode);
-    check("rim (edge) against panel", p.edge, PANEL[mode], mode === "dark" ? 8 : 3, mode);
+    check("body edge: g2 base against panel", p.g2b, PANEL[mode], dk ? 6 : 1.9, mode);
+    check("body edge: g2 top against panel", p.g2a, PANEL[mode], dk ? 8 : 1.4, mode);
+    check("plate (g3 mid) against panel", p.g3b, PANEL[mode], dk ? 3 : 1.3, mode);
     check("t2 line (ln2) against panel", p.ln2, PANEL[mode], 2.5, mode);
   }
   return { light, dark, rows };
@@ -154,6 +159,7 @@ if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   console.log(`accent ${hex}`);
   console.log("token  light    dark");
   for (const k of Object.keys(light)) console.log(`${k.padEnd(6)} ${light[k].padEnd(8)} ${dark[k]}`);
+  console.log("(sh key shadow, sa ambient shadow, cs contact shadow under lifted pieces; no rim: edges come from these tones and shadows)");
   console.log("\ncontrast (WCAG ratio)  target");
   for (const r of rows) console.log(`${r.ok ? "ok  " : "LOW "} ${r.ratio.toFixed(2).padStart(5)}  >= ${String(r.min).padEnd(4)} ${r.label}`);
   const low = rows.filter((r) => !r.ok);

@@ -1,4 +1,4 @@
-{"name":"bell","accent":"#F2A41F","edge":"outside","badge":{"cx":19.6,"cy":4.9,"r":2.4},
+{"name":"bell","accent":"#F2A41F","badge":{"cx":19.6,"cy":4.9,"r":2.4},
 "pieces":[
 {"tier":3,"d":"M5.5 10a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0Z"},
 {"tier":1,"part":"clapper","d":"M10 19.4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"},

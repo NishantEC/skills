@@ -1,5 +1,4 @@
-{"name":"headphones","accent":"#8B6CF0","edge":"outside",
-"badge":{"cx":12,"cy":11,"r":2.4},
+{"name":"headphones","accent":"#8B6CF0","badge":{"cx":12,"cy":11,"r":2.4},
 "pieces":[
 {"tier":3,"d":"M3.4 13A8.6 8.6 0 0 1 20.6 13V14.5H18V13A6 6 0 0 0 6 13V14.5H3.4Z"},
 {"tier":2,"kind":"line","d":"M5.7 14.5V13A6.3 6.3 0 0 1 18.3 13V14.5","width":2},

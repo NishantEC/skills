@@ -10,6 +10,30 @@ if (!dir) {
   process.exit(1);
 }
 
+const LINE_CLASS = /class="[ls]\d"/;
+function outlineErrors(svg, stripped) {
+  const errs = [];
+  const body = stripped.replace(/<mask[\s\S]*?<\/mask>/g, "");
+  if (/class="rim"/.test(svg) || /--(edge|ring)\s*:/.test(svg)) errs.push("outline: rim or edge-ring paint found; colour icons have no outline, separate by fill and shadow");
+  const badge = svg.match(/<circle[^>]*data-part="badge"[^>]*>/);
+  if (badge && /\bstroke(-width)?=/.test(badge[0])) errs.push("outline: the badge has a stroke ring; badges are fills only");
+  for (const m of body.matchAll(/<(path|circle|rect|ellipse|polygon)\b[^>]*>/g)) {
+    if (LINE_CLASS.test(m[0])) continue;
+    if (/\bstroke(-width)?="/.test(m[0])) errs.push("outline: stroke on a filled shape (stroke-outlined silhouette)");
+  }
+  for (const m of svg.matchAll(/([^{}]+)\{([^{}]*\bstroke\s*:[^{}]*)\}/g)) {
+    if (!/\.[ls]\d\s*$/.test(m[1].trim())) errs.push(`outline: CSS gives a stroke to "${m[1].trim().slice(-40)}"; only line pieces (l1-l3, s1-s3) may stroke`);
+  }
+  const fills = [...body.matchAll(/<path[^>]*\sd="([^"]+)"[^>]*>/g)].filter((m) => !LINE_CLASS.test(m[0]) && !/class="hl"/.test(m[0])).map((m) => ({ d: m[1], b: bbox(m[1]) }));
+  for (const m of body.matchAll(/<path[^>]*\sd="([^"]+)"[^>]*>/g)) {
+    if (!LINE_CLASS.test(m[0])) continue;
+    const b = bbox(m[1]);
+    const traced = fills.find((f) => f.d === m[1] || (/[zZ]/.test(m[1]) && ["x0", "y0", "x1", "y1"].every((k) => Math.abs(f.b[k] - b[k]) < 0.8) && f.b.x1 - f.b.x0 > 6));
+    if (traced) errs.push("outline: a line traces the silhouette of a filled shape (edge ring); delete it and separate by tone or shadow");
+  }
+  return [...new Set(errs)];
+}
+
 let failures = 0;
 const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
 for (const f of files) {
@@ -65,8 +89,7 @@ for (const f of files) {
     if (small && !/width="16" height="16"/.test(svg)) errs.push("16px variant must be width/height 16");
     if (flat) {
       if (/<(filter|linearGradient|radialGradient)/.test(svg)) errs.push("flat: no filter, shadow or gradient allowed");
-      if (/class="(rim|hl)"/.test(svg) || /--edge|--sh\b/.test(svg)) errs.push("flat: no rim, gloss or shadow tokens allowed");
-      if (/\bstroke="/.test(stripped.replace(/<path[^>]*class="s\d"[^>]*>/g, "").replace(/<mask[\s\S]*?<\/mask>/g, ""))) errs.push("flat: stroke outline on a filled shape");
+      if (/class="hl"/.test(svg) || /--sh\b/.test(svg)) errs.push("flat: no gloss or shadow tokens allowed");
       if (/fill-opacity|opacity=/.test(stripped)) errs.push("flat: no translucency, tones only");
       const rules = [...svg.matchAll(/(?:^|\n)\s*(?:@media[^{]*\{[^{]*|:root[^{]*|\.ic-[a-z0-9-]+)\{((?:--(?:f[123]|bd):#[0-9a-f]{6};?)+)\}/gi)].map((m) => Object.fromEntries([...m[1].matchAll(/--(\w+):(#[0-9a-f]{6})/gi)].map((x) => [x[1], x[2]])));
       const [lightP, darkP] = [rules[0], rules[1]];
@@ -80,9 +103,9 @@ for (const f of files) {
       }
     } else {
     if (!/<filter/.test(svg)) errs.push("no drop shadow filter");
-    if (!/class="rim"/.test(svg) && !/--edge/.test(svg)) errs.push("no rim");
     if (!/<linearGradient/.test(svg)) errs.push("no gradients (depth cue missing)");
     }
+    for (const e of outlineErrors(svg, stripped)) errs.push(e);
     const parts = (svg.match(/data-part="/g) || []).length;
     if (parts === 0) warns.push("no data-part: nothing can move");
     let cssExists = true;

@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 const STAGE = 144;
 const SCALE = 4;
 const MARGIN = 24;
-const RIM = 0.75;
+const PAD = 0.75;
 const SEAM_TOLERANCE = 0.08;
 const hasFfmpeg = () => {
   try {
@@ -81,7 +81,7 @@ const M = (window.M = {
 const overflowOf = (parts) => {
   let worst = { amount: 0, part: "" };
   for (const p of parts) {
-    const amount = Math.max(0 - (p.x0 - RIM), 0 - (p.y0 - RIM), p.x1 + RIM - 24, p.y1 + RIM - 24);
+    const amount = Math.max(0 - (p.x0 - PAD), 0 - (p.y0 - PAD), p.x1 + PAD - 24, p.y1 + PAD - 24);
     if (amount > worst.amount) worst = { amount, part: p.part };
   }
   return worst;

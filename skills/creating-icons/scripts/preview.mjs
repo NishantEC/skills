@@ -130,7 +130,7 @@ try {
         await p.fitHeight();
         await new Promise((res) => setTimeout(res, 150));
         shots[r.key] = await p.shot();
-        vars[r.key] = await p.eval(`[...document.querySelectorAll('svg.ic')].map((s) => { const c = getComputedStyle(s); return ['g1a','g1b','g2a','g2b','g3a','g3b','ln1','ln2','ln3','edge','sh','ring','f1','f2','f3','bd'].map((k) => c.getPropertyValue('--' + k).trim()).join('|'); }).join('\\n')`);
+        vars[r.key] = await p.eval(`[...document.querySelectorAll('svg.ic')].map((s) => { const c = getComputedStyle(s); return ['g1a','g1b','g2a','g2b','g3a','g3b','ln1','ln2','ln3','sh','sa','cs','f1','f2','f3','bd'].map((k) => c.getPropertyValue('--' + k).trim()).join('|'); }).join('\\n')`);
       } finally {
         await p.close();
       }

@@ -1,4 +1,4 @@
-{"name":"copy","accent":"#8B6CF0","edge":"outside","badge":{"cx":19.2,"cy":19.2,"r":2.6},
+{"name":"copy","accent":"#8B6CF0","badge":{"cx":19.2,"cy":19.2,"r":2.6},
 "pieces":[
 {"tier":3,"part":"back","d":"M11.5 3Q9 3 9 5.5V6.5H17.5Q19.5 6.5 19.5 8.5V15H18.5Q21 15 21 12.5V5.5Q21 3 18.5 3Z"},
 {"tier":3,"part":"back","d":"M12 3H18Q21 3 21 6V12Q21 15 18 15H15V8.5Q15 6.5 13 6.5H9V6Q9 3 12 3Z"},
